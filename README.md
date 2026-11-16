@@ -50,7 +50,6 @@ claude plugin update ha-skills@ha-skills
 2. Codex 리뷰를 쓰려면 `codex` CLI 와 리뷰 기준 `AGENTS.md` 가 필요하다. 레포 루트에 없으면 `projects/<owner>/<repo>/AGENTS.md` 를 pr 단계에서 worktree 에 임시 복사했다가 지운다(커밋되지 않음). 둘 다 없으면 PR 은 만들어지고 Codex 댓글만 빠진다.
 3. 상태는 `~/issue-runs/<owner>/<repo>/<이슈번호>.json`, 산출물은 `~/issue-runs/<owner>/<repo>/<이슈번호>/` 에 쌓인다. project.md 는 레포 본체 루트에서 읽으므로 worktree 브랜치에 아직 없어도 된다. 세션이 끊겨도 같은 명령으로 이어진다.
 4. 에이전트 4개(`ha-skills:issue-triage`, `ha-skills:plan-writer`, `ha-skills:plan-reviewer`, `ha-skills:verifier`)는 모두 `model: opus` 다. 전역 `CLAUDE_CODE_SUBAGENT_MODEL` 보다 우선한다.
-5. 플러그인 훅이 입력 대기·권한 요청 때 macOS 알림을 보낸다(`SLACK_WEBHOOK_URL` 이 있으면 Slack 에도). 레포의 `settings.json` 에 같은 훅을 두면 두 번 울린다.
 
 ## 구조
 
@@ -60,8 +59,6 @@ plugins/ha-skills/
 ├─ .claude-plugin/plugin.json        플러그인 메타 (name/version/description)
 ├─ agents/                           issue-run 서브에이전트 (issue-triage, plan-writer, plan-reviewer, verifier)
 ├─ projects/<owner>/<repo>/          레포별 개인 설정: project.md(전제·검증 명령), AGENTS.md(Codex 기준), plans/(승인된 계획서 보관)
-├─ hooks/hooks.json                  Notification 훅 (idle_prompt | permission_prompt → scripts/notify.sh)
-├─ scripts/notify.sh                 macOS 알림 + Slack(선택)
 └─ skills/
    ├─ pr/{SKILL.md,references/}
    ├─ explain-diff-html/SKILL.md
