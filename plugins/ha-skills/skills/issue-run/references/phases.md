@@ -11,7 +11,7 @@
 | impl | 메인(ponytail) | 승인 계획서의 이번 PR 몫 | worktree 커밋 | 계획 파일 목록 안에서만, 테스트 파일 수정은 계획에 명시된 것만 | — |
 | verify | `ha-skills:verifier` | 계획서, worktree, 기본 브랜치 | `<runs>/verify-<part>-<n>.md` | ① 검증 명령 전부 exit 0 ② 계획 vs diff Missing/Extra 없음 ③ 디렉터리 CLAUDE.md 함정 없음 ④ 변조 가드 통과 | 실패 → impl 수정 1회 → 재실패 → 사용자 질문 |
 | review | `Skill code-review --fix` | diff | 적용된 수정 + 커밋 | finding 0 또는 수렴 | ×2 |
-| pr | `Skill ha-skills:pr` → `codex review --base origin/<기본>` | 브랜치 | draft PR, `<runs>/codex-review-<part>.md` → `gh pr comment` | PR URL | codex 실패 시 PR 본문에 기록 |
+| pr | `Skill ha-skills:pr` → `codex review --base origin/<기본>` | 브랜치 | draft PR, `<runs>/codex-review-<part>.md` → 총평 PR 댓글 1개 + 지적마다 인라인 리뷰 댓글 1개 → 지적별 반영 커밋 또는 미반영 이유 답글 → resolve | PR URL, Codex 스레드 전부 resolved | codex 실패 시 PR 본문에 기록 |
 | autofix | **사용자** | — | — | — | "`/autofix-pr` 입력하세요" 안내 후 다음 PR 몫 또는 대기 |
 | GATE 2 (3차) | `/loop` + 사용자 | PR | 머지 승인 (알림 수단 미정 — 1.2.7 에서 알림 훅 제거) | `gh pr view --json reviewDecision` = APPROVED && `gh pr checks --json bucket` 전부 pass | 세션 생존 필요 |
 | close (3차) | 메인 + `ha-skills:explain-diff-html` | 머지 PR, 계획서, 이슈 | `<보고서 위치>/YYYY-MM-DD-issue-N.html`, 이슈 댓글, close | 댓글에 PR·보고서 경로·요약 + 산출물 문서(아래 "종료 댓글") | 보고서 실패는 로그만, close 는 진행 |
