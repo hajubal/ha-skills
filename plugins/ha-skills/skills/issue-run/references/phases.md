@@ -12,6 +12,7 @@
 | verify | `ha-skills:verifier` | 계획서, worktree, 기본 브랜치 | `<runs>/verify-<part>-<n>.md` | ① 검증 명령 전부 exit 0 ② 계획 vs diff Missing/Extra 없음 ③ 디렉터리 CLAUDE.md 함정 없음 ④ 변조 가드 통과 | 실패 → impl 수정 1회 → 재실패 → 사용자 질문 |
 | review | `Skill code-review --fix` | diff | 적용된 수정 + 커밋 | finding 0 또는 수렴 | ×2 |
 | pr | `Skill ha-skills:pr` → `codex review --base origin/<기본>` | 브랜치 | draft PR, `<runs>/codex-review-<part>.md` → 총평 PR 댓글 1개 + 지적마다 인라인 리뷰 댓글 1개 → 지적별 반영 커밋 또는 미반영 이유 답글 → resolve | PR URL, Codex 스레드 전부 resolved | codex 실패 시 PR 본문에 기록 |
+| e2e (로컬 실측) | 메인 | PR 브랜치(worktree HEAD), project.md "실측" 절 | 독립 compose 스택(`<repo>-issue<N><part>-e2e`, 127.0.0.1 빈 포트) → `<runs>/e2e-<part>/{scenarios,result-<n>,comment,teardown}.md` → PR 댓글 1개 → 스택 정리 | 시나리오 전부 통과, 스택 잔여 0, 다른 컨테이너 변화 0 | 제품 결함 수정 ×2 → 사용자 질문. fast lane·docker 없음·실측 절 없음 → 생략 사유 기록 |
 | autofix | **사용자** | — | — | — | "`/autofix-pr` 입력하세요" 안내 후 다음 PR 몫 또는 대기 |
 | GATE 2 (3차) | `/loop` + 사용자 | PR | 머지 승인 (알림 수단 미정 — 1.2.7 에서 알림 훅 제거) | `gh pr view --json reviewDecision` = APPROVED && `gh pr checks --json bucket` 전부 pass | 세션 생존 필요 |
 | close (3차) | 메인 + `ha-skills:explain-diff-html` | 머지 PR, 계획서, 이슈 | `<보고서 위치>/YYYY-MM-DD-issue-N.html`, 이슈 댓글, close | 댓글에 PR·보고서 경로·요약 + 산출물 문서(아래 "종료 댓글") | 보고서 실패는 로그만, close 는 진행 |
@@ -22,14 +23,14 @@
 
 triage 가 복잡도를 `단순`(프로덕션 로직 비변경 — 문서·주석, 내용 그대로의 이동·이름변경, 설정 오타, 단언을 바꾸지 않는 테스트 정리)으로 판정하고 사용자가 GATE 1 에서 경량을 승인하면:
 
-- **생략**: plan-writer, plan-reviewer, verifier, code-review 루프, Codex 리뷰.
+- **생략**: plan-writer, plan-reviewer, verifier, code-review 루프, Codex 리뷰, 로컬 실측.
 - **대신**: 메인이 `<runs>/plan-lite.md`(변경 파일 목록 + 검증 명령, 5줄 안팎)를 쓰고, 구현 후 검증 명령을 **직접 실행**한다. 검증 명령은 경량에서도 생략하지 않는다 — 폴더 재구성이 import 를 깨뜨리는 걸 잡는 유일한 그물이다.
 - **승격**: 구현 중 plan-lite 의 파일 목록 밖을 건드려야 하거나 로직 수정이 필요해지면 멈추고 정식 경로(`phase: plan`)로 돌아간다.
 - GATE 1·draft PR·GATE 2·close 는 정식 경로와 동일. PR 본문에 경량 경로였음을 적는다.
 
 ## 분할 PR
 
-계획서가 PR 을 나눴으면(예: "PR-A = T1–T6, PR-B = T7–T8") 상태 파일 `parts` 에 `[{"label":"A","tasks":"T1–T6","branch":null,"pr":null,"done":false}, …]` 로 적고, **PR 몫 하나씩** impl→verify→review→pr 을 돈다. 각 몫은 기본 브랜치에서 새로 분기한다(앞 몫에 의존한다고 계획서가 명시한 경우만 앞 몫 브랜치에서 분기). 마지막 몫의 PR 본문만 `Closes #N`, 나머지는 `Refs #N`.
+계획서가 PR 을 나눴으면(예: "PR-A = T1–T6, PR-B = T7–T8") 상태 파일 `parts` 에 `[{"label":"A","tasks":"T1–T6","branch":null,"pr":null,"done":false}, …]` 로 적고, **PR 몫 하나씩** impl→verify→review→pr→e2e 를 돈다. 각 몫은 기본 브랜치에서 새로 분기한다(앞 몫에 의존한다고 계획서가 명시한 경우만 앞 몫 브랜치에서 분기). 마지막 몫의 PR 본문만 `Closes #N`, 나머지는 `Refs #N`.
 
 ## 종료 댓글 — 산출물 문서를 이슈에 남긴다
 

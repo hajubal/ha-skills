@@ -1,6 +1,6 @@
 ---
 name: issue-run
-description: GitHub 이슈 1건을 상태 머신으로 처리한다 — triage → 계획 → 계획 심사 → GATE 1(사용자 승인) → 구현·검증·리뷰·draft PR·Codex 리뷰 → GATE 2(머지 승인, 3차) → 보고서·종료(3차). 사람은 게이트에서만 개입한다. 사용법 /ha-skills:issue-run <이슈번호> [resume|abort|status]
+description: GitHub 이슈 1건을 상태 머신으로 처리한다 — triage → 계획 → 계획 심사 → GATE 1(사용자 승인) → 구현·검증·리뷰·draft PR·Codex 리뷰·로컬 실측 → GATE 2(머지 승인, 3차) → 보고서·종료(3차). 사람은 게이트에서만 개입한다. 사용법 /ha-skills:issue-run <이슈번호> [resume|abort|status]
 argument-hint: "<issue-number> [resume|abort|status]"
 arguments: [issue, action]
 disable-model-invocation: true
@@ -29,7 +29,7 @@ disable-model-invocation: true
 1. **단계 작업은 서브에이전트에, 상태는 메인에.** 메인은 상태 파일과 산출물 경로만 들고 있고, 산출물 본문을 컨텍스트에 길게 싣지 않는다(요약만). 예외는 impl — 코드는 메인이 ponytail 모드로 직접 쓴다.
 2. **리뷰어·검증자는 fresh 컨텍스트.** `subagent_type: "fork"` 금지. 리뷰어·검증자에게는 산출물 **파일 경로만** 준다 — 작성 과정·대화 내용을 주지 않는다.
 3. **루프 상한 2회 + 수렴 감지.** 같은 지적이 반복되면 중단하고 잔여 항목을 다음 게이트에 올린다.
-4. **GitHub 에 쓰는 행위(댓글·PR·머지·close)는 게이트 승인 뒤에만.** 읽기는 자유. GATE 1 승인은 "정정안 댓글 + 구현 + draft PR + Codex 리뷰 지적별 댓글·반영 커밋·답글·resolve"까지를 승인한 것이다. 머지는 절대 자동으로 하지 않는다.
+4. **GitHub 에 쓰는 행위(댓글·PR·머지·close)는 게이트 승인 뒤에만.** 읽기는 자유. GATE 1 승인은 "정정안 댓글 + 구현 + draft PR + Codex 리뷰 지적별 댓글·반영 커밋·답글·resolve + 로컬 실측과 그 수정 커밋·결과 댓글"까지를 승인한 것이다. 머지는 절대 자동으로 하지 않는다.
 5. 각 단계 진입·종료 시 상태 파일을 갱신한다. 중간에 죽어도 `resume` 으로 이어가야 한다.
 6. 단계가 끝날 때마다 사용자에게 **한 줄**로 진행을 알린다(산출물 경로 포함). 설명은 게이트에서만 길게.
 7. **사용자가 읽는 글은 전부 처음 읽는 사람이 한 번에 이해하는 문장으로 쓴다.** 진행 알림, 게이트 설명, `AskUserQuestion` 의 질문·선택지·설명, 상태 표, 종료 보고, 이슈 댓글, PR 본문 모두 해당한다. phase 값·훅 이름·도구 이름 같은 내부 식별자를 설명 없이 쓰지 않고, 무엇이 끝났고(또는 무엇을 기다리고) 사용자가 지금 무엇을 결정하면 되는지를 주어와 동사가 있는 문장으로 적는다. 선택지에는 그걸 고르면 다음에 무슨 일이 일어나는지를 붙인다.
@@ -43,18 +43,19 @@ disable-model-invocation: true
 { "issue": $issue, "repo": "<key>", "root": "<root>", "base": "<base>", "phase": "triage", "lane": "full",
   "plan": null, "parts": null, "part": null,
   "worktree": null, "branch": null, "pr": null,
-  "loops": {"plan-rev": 0, "verify": 0, "review": 0},
+  "loops": {"plan-rev": 0, "verify": 0, "review": 0, "e2e": 0},
+  "e2e": null,
   "unresolved": [], "history": [] }
 ```
 
-`history` 에는 `{"phase","at","result"}` 를 단계마다 추가. `phase` 값: `triage` → `plan` → `plan-rev` → `awaiting-plan-approval` → `impl` → `verify` → `review` → `pr` → (다음 PR 몫이 있으면 `impl` 로) → `awaiting-merge-approval` → `close` → `done` | `aborted` | `held`.
+`history` 에는 `{"phase","at","result"}` 를 단계마다 추가. `phase` 값: `triage` → `plan` → `plan-rev` → `awaiting-plan-approval` → `impl` → `verify` → `review` → `pr` → `e2e` → (다음 PR 몫이 있으면 `impl` 로) → `awaiting-merge-approval` → `close` → `done` | `aborted` | `held`.
 분할 PR 이면 `parts` 에 몫 목록을, `part` 에 지금 도는 몫의 label 을 둔다(`references/phases.md` "분할 PR").
 
 ## $action 분기
 
 - `status`: 상태 파일을 읽어 단계·반복 횟수·남은 지적·산출물 경로·PR 을 표로 보여주고 끝낸다. 표 머리글은 내부 키가 아니라 한국어 설명으로.
-- `abort`: 사용자에게 한 번 확인(`AskUserQuestion`) 후 — worktree 가 있으면 `ExitWorktree(remove)`(미커밋 변경이 있으면 보고하고 다시 확인), draft PR 이 있으면 닫을지 묻고, `phase: aborted` 로 마감. 이슈·브랜치는 건드리지 않는다.
-- `resume`/빈값: 먼저 `ListAgents` 로 돌고 있는 서브에이전트가 있는지 본다 — 있으면 그 결과를 기다리거나 `TaskStop` 한 뒤, 아래 단계를 `phase` 부터 실행. `worktree` 가 적혀 있으면 그 디렉터리가 실제로 있는지 확인하고, 없으면 impl 을 처음부터 다시 한다고 알린다.
+- `abort`: 사용자에게 한 번 확인(`AskUserQuestion`) 후 — 상태 파일 `e2e` 에 실측 스택이 남아 있으면 e2e-6 의 정리를 먼저 하고, worktree 가 있으면 `ExitWorktree(remove)`(미커밋 변경이 있으면 보고하고 다시 확인), draft PR 이 있으면 닫을지 묻고, `phase: aborted` 로 마감. 이슈·브랜치는 건드리지 않는다.
+- `resume`/빈값: 먼저 `ListAgents` 로 돌고 있는 서브에이전트가 있는지 본다 — 있으면 그 결과를 기다리거나 `TaskStop` 한 뒤, 아래 단계를 `phase` 부터 실행. `worktree` 가 적혀 있으면 그 디렉터리가 실제로 있는지 확인하고, 없으면 impl 을 처음부터 다시 한다고 알린다. `phase` 가 `e2e` 가 아닌데 상태 파일 `e2e` 에 스택이 남아 있으면(정리 전에 죽음) e2e-6 의 정리부터 한다.
 
 ## 단계
 
@@ -131,8 +132,38 @@ disable-model-invocation: true
      - 고쳐야 하지만 계획 범위를 넘거나 검증이 통과하지 않음 → 수정을 되돌리고 답글: "이 PR 에서 반영하지 않음: <이유>. PR 확인 포인트에 올렸습니다." 그 지적을 `unresolved` 와 PR 본문 확인 포인트에 추가.
      - 답글은 `gh api repos/{owner}/{repo}/pulls/<pr>/comments/<id>/replies -F body=@<파일>`. 그다음 resolve: `gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved comments(first:1){nodes{databaseId}}}}}}}' -f o=<owner> -f r=<repo> -F n=<pr>` 에서 첫 댓글 `databaseId` 가 그 id 인 스레드를 찾아 `gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -f t=<thread id>`. 일반 댓글로 건 지적은 스레드가 없으니 같은 내용을 "> 원 지적 첫 줄" 인용과 함께 `gh pr comment` 로 답만 남긴다.
      - 끝나면 표의 모든 행에 처리가 채워졌는지, GraphQL 재조회로 게시한 스레드가 전부 `isResolved: true` 인지 확인한다.
-4. 사용자에게 알린다(한 문단): PR 주소, verify·review 결과 한 줄, Codex 지적 처리 한 줄(예: "Codex 지적 3건 — 2건 반영, 1건 반영하지 않음(이유는 PR 스레드에), 모두 resolve"), 그리고 **"이 PR 에 대해 `/autofix-pr` 을 직접 입력해 주세요. 이 명령은 자동화에서 호출할 수 없어 사람이 한 번 실행해야 합니다."**
-5. 다음 몫이 남아 있으면 `part` 를 다음으로, `worktree`/`branch` 를 비우고 `loops` 를 0 으로 → `phase: impl`. 남은 몫이 없으면 → `phase: awaiting-merge-approval`.
+4. → `phase: e2e`.
+
+### e2e — 로컬 실측  (`phase: e2e`, 몫당 수정 최대 2회)
+PR 에 올라간 코드를 **로컬에 독립된 스택으로 띄워 실제로 돌려 본다.** 단위 테스트가 못 잡는 기동·설정·서비스 간 연동 문제를 잡는 단계다. 스택 구성법(서비스 목록, 바뀐 서비스를 worktree 빌드물로 바꿔 끼우는 방법, 시크릿·라이선스, 헬스체크, 로그인)은 `$project_md` 의 "실측" 절을 따른다.
+
+**생략:** `lane: "fast"` 이거나, 바뀐 것이 문서·테스트뿐이라 실행할 동작이 없으면 실측하지 않고 PR 댓글로 "로컬 실측 생략: <이유>" 만 남긴다. `docker info` 가 실패하거나 `$project_md` 에 "실측" 절이 없고 레포의 compose 파일로도 아래 격리 규칙을 지키는 스택을 만들 수 없으면, 생략하고 PR 본문 끝에 "로컬 실측 생략: <이유 한 줄>" 을 적는다.
+
+**격리 규칙 — 다른 컨테이너·스택과 절대 충돌하지 않는다.**
+- 이름: compose 프로젝트 이름 `<repo>-issue$issue<part 소문자>-e2e`(예: `sgt-issue1838a-e2e`)를 compose 파일 `name:` 과 `-p` 에 둘 다 쓴다. 네트워크·볼륨·컨테이너 이름이 전부 이 접두사로 갈린다.
+- 레포의 compose 파일을 그대로 `up` 하지 않는다. `container_name`, 고정 호스트 포트, `external` 네트워크·볼륨, 호스트 공용 디렉터리 쓰기 마운트가 있으면 남의 스택과 부딪친다. `$runs/e2e-<part>/stack/compose.yaml` 에 필요한 서비스만 옮겨 쓰고 이것들을 뺀다(읽기 전용 마운트는 허용).
+- 포트: 밖에서 접근할 포트만 `127.0.0.1:<빈 포트>:<컨테이너 포트>` 로 연다. 빈 포트는 20000–29999 에서 고르고, `lsof -nP -iTCP:<포트> -sTCP:LISTEN` 와 `docker ps --format '{{.Ports}}'` 둘 다에 안 걸리는 것만 쓴다. 고른 포트는 상태 파일 `e2e.ports` 에 적는다.
+- 시크릿은 실행마다 `openssl rand -hex 16` 으로 만들어 `$runs/e2e-<part>/stack/.env`(권한 600)에 둔다. 개발 기본 시크릿을 쓰지 않는다.
+- 시작 전에 `docker ps -a --format '{{.Names}}' | sort > $runs/e2e-<part>/before.txt` 로 다른 컨테이너 목록을 찍어 둔다. 정리 후 같은 목록과 비교한다.
+- 정리·재시작은 **오직 `-p <이 프로젝트 이름>` 로만** 한다. `docker rm`·`docker system prune`·`docker volume prune`·이름 패턴으로 지우기는 쓰지 않는다.
+
+1. **시나리오.** 이슈의 재현 절차·계획서의 수용 기준·이번 몫의 변경에서 "고쳐졌다면 이렇게 보여야 한다"를 3–8개로 뽑아 `$runs/e2e-<part>/scenarios.md` 에 쓴다. 각 항목: 무엇을 확인하는지, 실행할 명령(curl·CLI·DB 조회·로그 grep), 기대 결과. 고친 것 하나당 회귀 확인 하나를 같이 둔다(예: 고친 경로 옆의 기존 정상 경로).
+2. **스택 올리기.** worktree HEAD 기준으로 바뀐 서비스를 빌드하고(`$project_md` 의 방법), 위 규칙대로 compose 파일·`.env` 를 쓴 뒤 `docker compose -p <이름> -f <compose> --env-file <.env> up -d --wait`(타임아웃 10분). 올리자마자 상태 파일 `e2e` 에 `{"project","dir","ports","up": true}` 를 기록한다 — 중간에 죽어도 정리할 수 있게. 기동 실패면 `docker compose -p <이름> logs --tail 200` 을 `$runs/e2e-<part>/up-<n>.log` 에 저장한다.
+3. **실행.** 시나리오를 차례로 실행하고 명령·출력 요지·판정(통과/실패)을 `$runs/e2e-<part>/result-<n>.md` 표에 적는다. 출력은 실제로 받은 것만 적는다(불변 규칙 8).
+4. **실패하면 고치고 다시.** 실패(기동 실패 포함)마다 원인을 가른다.
+   - 제품 코드 결함 → `loops.e2e += 1`. 메인이 worktree 에서 최소 수정 → 바뀐 디렉터리의 검증 명령 통과 → `e2e: <한 줄>` 커밋·푸시 → 바뀐 서비스만 다시 빌드해 `docker compose -p <이름> up -d --wait --force-recreate <서비스>` → **시나리오 전체**를 다시 실행(새 `result-<n>.md`).
+   - 실측 스택·시나리오의 잘못(포트·환경변수·명령 오타, 기대값을 잘못 적음) → 고쳐서 다시 실행한다. 이건 `loops.e2e` 에 세지 않지만, 같은 원인으로 세 번 막히면 제품 결함과 같이 취급한다.
+   - `loops.e2e` 가 2 를 넘으려 하면 멈추고 `AskUserQuestion`: 남은 실패와 원인 추정을 적고 `한 번 더 고친다` / `실패를 PR 에 적고 넘어간다` / `보류(스택은 정리한다)`.
+5. **결과를 PR 에 남긴다.** `$runs/e2e-<part>/comment.md` 를 써서 `gh pr comment <pr> --body-file` 로 게시한다. 형식:
+   - 첫 줄 제목 `## 로컬 실측 결과 (YYYY-MM-DD)`, 바로 아래 **결론 한 문장**(통과했는지, 무엇을 확인했는지).
+   - **조건:** 띄운 서비스와 각각의 출처(worktree 빌드 / 기존 이미지 태그), 커밋 sha, 생략한 서비스.
+   - **시나리오 표:** 확인 항목 · 방법 · 기대 · 결과.
+   - **실측 중 고친 것:** 커밋 sha 와 무엇이 왜 실패했는지 한 줄씩(없으면 "없음").
+   - **확인하지 못한 것:** 로컬에서 재현할 수 없었던 조건(실제 클러스터·GPU 모델·고객 연동 등).
+   - 시크릿·토큰·고객 데이터는 적지 않는다.
+6. **정리.** 결과와 상관없이(실패·보류여도) 반드시: `docker compose -p <이름> down -v --remove-orphans` → `docker ps -a --filter label=com.docker.compose.project=<이름> -q` 와 `docker volume ls --filter label=com.docker.compose.project=<이름> -q` 가 비었는지 확인 → 이 단계에서 빌드한 로컬 이미지 태그 `docker image rm` → `$runs/e2e-<part>/stack/` 삭제(시크릿 포함; 시나리오·결과·로그는 남긴다) → `before.txt` 와 지금 목록을 비교해 **다른 컨테이너가 사라지거나 바뀌지 않았는지** 확인하고 결과를 `$runs/e2e-<part>/teardown.md` 에 적는다. 상태 파일 `e2e` 를 `null` 로.
+7. 사용자에게 알린다(한 문단): PR 주소, verify·review 결과 한 줄, Codex 지적 처리 한 줄(예: "Codex 지적 3건 — 2건 반영, 1건 반영하지 않음(이유는 PR 스레드에), 모두 resolve"), 실측 결과 한 줄(예: "로컬 실측 5개 시나리오 통과, 실측 중 1건 수정(커밋 abc123), 스택 정리 완료"), 그리고 **"이 PR 에 대해 `/autofix-pr` 을 직접 입력해 주세요. 이 명령은 자동화에서 호출할 수 없어 사람이 한 번 실행해야 합니다."**
+8. 다음 몫이 남아 있으면 `part` 를 다음으로, `worktree`/`branch` 를 비우고 `loops` 를 0 으로 → `phase: impl`. 남은 몫이 없으면 → `phase: awaiting-merge-approval`.
 
 ### GATE 2 · close  (`phase: awaiting-merge-approval` 이후)
 **3차에서 구현.** 이 단계에 도달하면 "모든 PR 이 만들어졌습니다. 리뷰 승인과 CI 통과 뒤 머지는 아직 사람이 합니다. 머지 후 `/ha-skills:issue-run $issue` 를 다시 실행하면 보고서와 이슈 종료를 진행합니다(3차 구현 후)." 라고 알리고 멈춘다. 계약은 `references/phases.md` 에 미리 적혀 있다.
@@ -142,5 +173,6 @@ disable-model-invocation: true
 - 서브에이전트가 형식에 안 맞는 출력을 내면 한 번 재요청(형식 위반 부분을 지적해서). 두 번째도 실패하면 원문을 저장하고 사용자에게 보고.
 - `gh`·`git push`·`codex` 실패(인증·네트워크)는 즉시 멈추고 보고. 재시도 루프를 돌리지 않는다. codex 만은 PR 생성 자체를 막지 않는다(위 pr-3) — `codex` 가 설치돼 있지 않으면 "Codex 리뷰 생략(미설치)" 으로 PR 본문에 적는다.
 - `code-review` 스킬이 없으면(공식 `code-review` 플러그인 미설치) review 단계를 건너뛰고 그 사실을 PR 본문과 사용자 알림에 적는다.
+- 실측 중 어떤 이유로든 멈추면(오류·보류·abort) 멈추기 전에 e2e-6 의 정리를 한다. 정리 자체가 실패하면 남은 컨테이너·볼륨 목록과 수동 정리 명령(`docker compose -p <이름> down -v`)을 사용자에게 보여 준다.
 - 상태 파일이 손상되어 있으면 사용자에게 보여주고 `triage` 부터 다시 할지 묻는다.
 - worktree 가 상태 파일에는 있는데 디스크에 없으면 impl 을 처음부터 다시 한다고 알리고 진행한다(브랜치가 원격에 있으면 그 브랜치로 worktree 를 다시 만든다).

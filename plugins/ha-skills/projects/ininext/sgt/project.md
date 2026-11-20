@@ -35,6 +35,22 @@ ha-skills 플러그인의 `/ha-skills:issue-run` 과 그 에이전트(issue-tria
 | `sgt-ctl/` | `cd sgt-ctl && go test ./...` | exit 0 |
 | `.github/workflows/` | `.github/CLAUDE.md` 의 로컬 재현 절차 | 해당 절차 통과 |
 
+## 실측 (e2e 단계 — PR 뒤 로컬 독립 스택)
+
+#1838 에서 손으로 띄워 동작을 확인한 구성을 따른다. 레포 `docker-compose.yml` 은 `container_name: sgt-*` 와 고정 포트(5672·8080·8088 등)를 써서 그대로 올리면 다른 스택과 부딪친다 — 반드시 스킬 규칙대로 옮겨 쓴다. OrbStack 에는 로컬 k8s(`sgt` 네임스페이스)도 떠 있으니 건드리지 않는다.
+
+- 원본 compose 파일: 레포 루트 `docker-compose.yml`
+- 기본으로 띄울 서비스: `postgres`, `rabbitmq`, `admin`, `gateway`, `owasp`(full 구성). otel·tempo·loki·grafana·model-downloader·demo·volume-init 은 뺀다(admin·gateway 는 `OTEL_JAVAAGENT_ENABLED=false`·`OTEL_SDK_DISABLED=true`, owasp 는 `OTEL_SDK_DISABLED=true` — 이미지 ENTRYPOINT 가 otel 에이전트를 붙인다). minimal 구성 동작이 걸린 변경이면 admin 을 뺀 두 번째 실행도 한다.
+- 바뀐 서비스를 worktree 빌드물로 바꿔 끼우기:
+  - admin/gateway: 서비스 디렉터리에서 `JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew bootJar` → 산출 jar 를 이미지 안 경로(`/app/sgt-admin.jar`, `/app/sgt-gateway.jar`)에 읽기 전용 마운트. `sgt-client/src/` 가 바뀌었으면 먼저 `npm run build:gateway`.
+  - owasp: worktree 의 `sgt-owasp/src` 를 `/app/src` 에 읽기 전용 마운트.
+  - 이미지를 새로 빌드하지 않는다(owasp 이미지는 모델 때문에 무겁다).
+- 바뀌지 않은 서비스·베이스 이미지: `docker images ghcr.io/ininext/sgt-<svc>` 중 가장 최근의 `-dev<sha>` 태그. 없으면 `docker-compose.yml` 의 기본 버전 태그. 로컬에 없는 이미지는 받지 말고 사용자에게 묻는다.
+- 필요한 파일: 라이선스 `sgt-gateway/data/license/sgt-dev.lic` → admin `LICENSE_FILE_PATH`. 모델 `/Users/Shared/sgt/models` → owasp `/app/sgt_models`(읽기 전용). owasp `.env.docker` 는 worktree 의 `sgt-owasp/.env.docker` 를 그대로 읽기 전용 마운트한다(이미 `admin:8088/config`·`rabbitmq` 를 가리킨다).
+- 시크릿(.env): DB 비밀번호, RabbitMQ 비밀번호, config server 비밀번호(`CONFIG_SERVER_PASSWORD` = gateway·owasp 의 config 비밀번호), `APP_JWT_SECRET`(admin·gateway 동일). admin 세션 쿠키 이름도 `SERVER_SERVLET_SESSION_COOKIE_NAME=SGTE2E<N>SESSION` 으로 바꿔 같은 브라우저의 다른 admin 과 섞이지 않게 한다.
+- 헬스체크: admin `curl -fsS http://localhost:8088/health`(컨테이너 안), postgres `pg_isready`, rabbitmq `rabbitmq-diagnostics -q ping`. 밖으로는 admin 8088·gateway 8080 만 연다.
+- 시나리오에 자주 쓰는 확인: gateway 경유 요청(`curl 127.0.0.1:<gateway 포트>/…`), admin API, `docker compose -p <이름> exec postgres psql -U sgt -d sgt -c …`, `docker compose -p <이름> logs <svc> | grep …`, RabbitMQ 큐 상태 `exec rabbitmq rabbitmqctl list_queues`.
+
 ## 코드 리뷰 관점 (review·pr 단계, 같은 디렉터리의 `AGENTS.md` 와 같은 내용 — pr 단계에서 worktree 에 임시 복사된다)
 
 호환성 파괴, Flyway V 파일 규칙, helm silent no-op, gateway 인증 경로 2곳, 기본값 변경의 폭발 반경, 내부망 위협, 외부 호출 추가 — 이 일곱 가지가 걸리면 Blocker 다.
