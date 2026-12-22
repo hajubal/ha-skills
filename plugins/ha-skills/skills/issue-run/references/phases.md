@@ -13,6 +13,7 @@
 | review | `Skill code-review --fix` | diff | 적용된 수정 + 커밋 | finding 0 또는 수렴 | ×2 |
 | pr | `Skill ha-skills:pr` → `codex review --base origin/<기본>` | 브랜치 | draft PR, `<runs>/codex-review-<part>.md` → 총평 PR 댓글 1개 + 지적마다 인라인 리뷰 댓글 1개 → 지적별 반영 커밋 또는 미반영 이유 답글 → resolve | PR URL, Codex 스레드 전부 resolved | codex 실패 시 PR 본문에 기록 |
 | e2e (로컬 실측) | 메인 | PR 브랜치(worktree HEAD), project.md "실측" 절 | 독립 compose 스택(`<repo>-issue<N><part>-e2e`, 127.0.0.1 빈 포트) → `<runs>/e2e-<part>/{scenarios,result-<n>,comment,teardown}.md` → PR 댓글 1개 → 스택 정리 | 시나리오 전부 통과, 스택 잔여 0, 다른 컨테이너 변화 0 | 제품 결함 수정 ×2 → 사용자 질문. fast lane·docker 없음·실측 절 없음 → 생략 사유 기록 |
+| 이슈 요약 | 메인 | 계획서, verify·Codex 스레드·실측 결과, `unresolved` | `<runs>/issue-summary-<part>.md` → `gh issue comment` | 몫마다 댓글 1개: 요약·바꾼 것·확인한 것·남은 것·PR 링크, 내부 식별자 없음 | 사용자가 댓글을 빼라고 하면 생략 |
 | autofix | **사용자** | — | — | — | "`/autofix-pr` 입력하세요" 안내 후 다음 PR 몫 또는 대기 |
 | GATE 2 (3차) | `/loop` + 사용자 | PR | 머지 승인 (알림 수단 미정 — 1.2.7 에서 알림 훅 제거) | `gh pr view --json reviewDecision` = APPROVED && `gh pr checks --json bucket` 전부 pass | 세션 생존 필요 |
 | close (3차) | 메인 + `ha-skills:explain-diff-html` | 머지 PR, 계획서, 이슈 | `<보고서 위치>/YYYY-MM-DD-issue-N.html`, 이슈 댓글, close | 댓글에 PR·보고서 경로·요약 + 산출물 문서(아래 "종료 댓글") | 보고서 실패는 로그만, close 는 진행 |

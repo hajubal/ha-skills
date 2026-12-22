@@ -29,10 +29,10 @@ disable-model-invocation: true
 1. **단계 작업은 서브에이전트에, 상태는 메인에.** 메인은 상태 파일과 산출물 경로만 들고 있고, 산출물 본문을 컨텍스트에 길게 싣지 않는다(요약만). 예외는 impl — 코드는 메인이 ponytail 모드로 직접 쓴다.
 2. **리뷰어·검증자는 fresh 컨텍스트.** `subagent_type: "fork"` 금지. 리뷰어·검증자에게는 산출물 **파일 경로만** 준다 — 작성 과정·대화 내용을 주지 않는다.
 3. **루프 상한 2회 + 수렴 감지.** 같은 지적이 반복되면 중단하고 잔여 항목을 다음 게이트에 올린다.
-4. **GitHub 에 쓰는 행위(댓글·PR·머지·close)는 게이트 승인 뒤에만.** 읽기는 자유. GATE 1 승인은 "정정안 댓글 + 구현 + draft PR + Codex 리뷰 지적별 댓글·반영 커밋·답글·resolve + 로컬 실측과 그 수정 커밋·결과 댓글"까지를 승인한 것이다. 머지는 절대 자동으로 하지 않는다.
+4. **GitHub 에 쓰는 행위(댓글·PR·머지·close)는 게이트 승인 뒤에만.** 읽기는 자유. GATE 1 승인은 "정정안 댓글 + 구현 + draft PR + Codex 리뷰 지적별 댓글·반영 커밋·답글·resolve + 로컬 실측과 그 수정 커밋·결과 댓글 + 이슈 작업 요약 댓글"까지를 승인한 것이다. 머지는 절대 자동으로 하지 않는다.
 5. 각 단계 진입·종료 시 상태 파일을 갱신한다. 중간에 죽어도 `resume` 으로 이어가야 한다.
 6. 단계가 끝날 때마다 사용자에게 **한 줄**로 진행을 알린다(산출물 경로 포함). 설명은 게이트에서만 길게.
-7. **사용자가 읽는 글은 전부 처음 읽는 사람이 한 번에 이해하는 문장으로 쓴다.** 진행 알림, 게이트 설명, `AskUserQuestion` 의 질문·선택지·설명, 상태 표, 종료 보고, 이슈 댓글, PR 본문 모두 해당한다. phase 값·훅 이름·도구 이름 같은 내부 식별자를 설명 없이 쓰지 않고, 무엇이 끝났고(또는 무엇을 기다리고) 사용자가 지금 무엇을 결정하면 되는지를 주어와 동사가 있는 문장으로 적는다. 선택지에는 그걸 고르면 다음에 무슨 일이 일어나는지를 붙인다.
+7. **사용자가 읽는 글은 전부 처음 읽는 사람이 한 번에 이해하는 문장으로 쓴다.** 진행 알림, 게이트 설명, `AskUserQuestion` 의 질문·선택지·설명, 상태 표, 종료 보고, 이슈 댓글, PR 본문 모두 해당한다. phase 값·훅 이름·도구 이름 같은 내부 식별자를 설명 없이 쓰지 않고, 무엇이 끝났고(또는 무엇을 기다리고) 사용자가 지금 무엇을 결정하면 되는지를 주어와 동사가 있는 문장으로 적는다. 선택지에는 그걸 고르면 다음에 무슨 일이 일어나는지를 붙인다. PR 본문·PR 댓글·이슈 댓글은 `ha-skills:pr` 의 `references/writing-guide.md` "읽히는 문장" 규칙도 따른다.
 8. **에이전트 보고는 주장이다.** 파일이 생겼다는 말은 `ls` 로, 테스트가 통과했다는 말은 verifier 의 실행 로그로, PR 이 생겼다는 말은 `gh pr view` 로 확인한다.
 
 ## 상태 파일
@@ -123,7 +123,7 @@ disable-model-invocation: true
 
 ### pr  (`phase: pr`)
 1. `git push -u origin <branch>`.
-2. `Skill(skill: "ha-skills:pr")` 로 draft PR 을 만든다. 넘길 정보: 이슈 번호(마지막 몫이면 `Closes #$issue`, 아니면 `Refs #$issue` 와 "PR <label>/<몫 수>"), 계획서 경로, verify 결과 파일 경로, `unresolved`(있으면 "확인 포인트"에 적는다). 제목은 project.md 의 이슈 제목 규칙을 따른다. PR URL 을 `gh pr view --json url -q .url` 로 확인해 상태 파일 `pr`(분할이면 `parts[].pr`)에 기록.
+2. `Skill(skill: "ha-skills:pr")` 로 draft PR 을 만든다. 넘길 정보: 이슈 번호(마지막 몫이면 `Closes #$issue`, 아니면 `Refs #$issue` 와 "PR <label>/<몫 수>"), 계획서 경로, verify 결과 파일 경로, `unresolved`(있으면 "확인 포인트"에 적는다). verify·측정 결과의 세부(명령 출력, 스캔 표, 근거 나열)는 넘기지 말고 결과 한 줄씩만 넘긴다 — 세부는 실측 댓글·접기 몫이고, 본문은 `ha-skills:pr` 의 읽기 규칙과 검수를 그대로 따른다. 제목은 project.md 의 이슈 제목 규칙을 따른다. PR URL 을 `gh pr view --json url -q .url` 로 확인해 상태 파일 `pr`(분할이면 `parts[].pr`)에 기록.
 3. **Codex 리뷰.** `lane: "fast"` 면 생략하고 PR 본문에 "경량 경로로 처리(계획 심사·검증자·코드 리뷰·Codex 생략, 검증 명령은 실행)" 를 적는다. Codex 는 worktree 루트(와 상위 디렉터리)의 `AGENTS.md` 를 기준으로 삼는다. 레포에 없고 `${CLAUDE_PLUGIN_ROOT}/projects/$key/AGENTS.md` 가 있으면 **worktree 루트에 복사해 두고(untracked, 절대 `git add` 하지 않는다 — 커밋은 항상 파일을 지정해서)** 리뷰가 끝나면 `rm` 한다. 그다음 worktree 에서 `codex review --base origin/$base > $runs/codex-review-<part>.md 2>&1` (타임아웃 10분, 백그라운드 가능). 출력에는 진행 로그(수백 KB)가 섞여 있다 — **마지막 `\ncodex\n` 마커 뒤의 본문만** 뽑아 `$runs/codex-review-<part>-final.md` 에 저장. 실패하면 게시하지 않고 PR 본문 끝에 "Codex 리뷰 실행 실패: <이유 한 줄>" 을 `gh pr edit --body` 로 덧붙인다.
    - **3a. 지적마다 댓글 하나로 게시.** 본문은 총평 문단 + `- [P<n>] 제목 — 경로:시작-끝` 항목(다음 항목 전까지의 들여쓴 설명 포함)으로 되어 있다(굵게·백틱으로 감싸져 있을 수 있다). 총평은 머리말 "Codex 자동 리뷰(`codex review --base origin/$base`, 기준: 레포 루트 AGENTS.md)" 를 붙여 `gh pr comment <pr> --body-file` 로 하나 게시(지적이 없으면 이것만). 지적은 **하나씩 PR 인라인 리뷰 댓글**로 건다 — resolve 는 리뷰 스레드에만 되기 때문이다. 먼저 `sha=$(gh pr view <pr> --json headRefOid -q .headRefOid)` 를 잡아 두고(수정 커밋 전에 전부 게시), 지적마다 본문 파일(머리말 "Codex 자동 리뷰 [P<n>] 제목" + 설명)을 써서 `gh api repos/{owner}/{repo}/pulls/<pr>/comments -f commit_id=$sha -f path=<경로> -F line=<끝> -F start_line=<시작> -f side=RIGHT -F body=@<파일>`(한 줄짜리면 `start_line` 생략). 줄이 diff 밖이라 422 면 `line`·`start_line`·`side` 를 빼고 `-f subject_type=file` 로 파일 단위 댓글로 다시 건다. 위치가 없는 지적만 `gh pr comment` 일반 댓글로. 응답의 `id` 를 `$runs/codex-review-<part>-threads.md` 표(댓글 id · P · 위치 · 처리 · 커밋)에 적는다.
    - **3b. 지적마다 처리하고 답글 + resolve.** 각 지적을 코드와 대조해 판정한다.
@@ -162,8 +162,16 @@ PR 에 올라간 코드를 **로컬에 독립된 스택으로 띄워 실제로 �
    - **확인하지 못한 것:** 로컬에서 재현할 수 없었던 조건(실제 클러스터·GPU 모델·고객 연동 등).
    - 시크릿·토큰·고객 데이터는 적지 않는다.
 6. **정리.** 결과와 상관없이(실패·보류여도) 반드시: `docker compose -p <이름> down -v --remove-orphans` → `docker ps -a --filter label=com.docker.compose.project=<이름> -q` 와 `docker volume ls --filter label=com.docker.compose.project=<이름> -q` 가 비었는지 확인 → 이 단계에서 빌드한 로컬 이미지 태그 `docker image rm` → `$runs/e2e-<part>/stack/` 삭제(시크릿 포함; 시나리오·결과·로그는 남긴다) → `before.txt` 와 지금 목록을 비교해 **다른 컨테이너가 사라지거나 바뀌지 않았는지** 확인하고 결과를 `$runs/e2e-<part>/teardown.md` 에 적는다. 상태 파일 `e2e` 를 `null` 로.
-7. 사용자에게 알린다(한 문단): PR 주소, verify·review 결과 한 줄, Codex 지적 처리 한 줄(예: "Codex 지적 3건 — 2건 반영, 1건 반영하지 않음(이유는 PR 스레드에), 모두 resolve"), 실측 결과 한 줄(예: "로컬 실측 5개 시나리오 통과, 실측 중 1건 수정(커밋 abc123), 스택 정리 완료"), 그리고 **"이 PR 에 대해 `/autofix-pr` 을 직접 입력해 주세요. 이 명령은 자동화에서 호출할 수 없어 사람이 한 번 실행해야 합니다."**
-8. 다음 몫이 남아 있으면 `part` 를 다음으로, `worktree`/`branch` 를 비우고 `loops` 를 0 으로 → `phase: impl`. 남은 몫이 없으면 → `phase: awaiting-merge-approval`.
+7. **이슈에 작업 요약 댓글.** PR 몫 하나가 끝날 때마다(draft PR·Codex 처리·실측까지 끝난 뒤) 이슈를 지켜보는 사람이 PR 을 열지 않고도 무슨 일이 있었는지 알 수 있게 `$runs/issue-summary-<part>.md` 를 써서 `gh issue comment $issue --body-file` 로 게시한다. 재료는 계획서·`verify-*`·`codex-review-*-threads.md`·`e2e-<part>/comment.md`·`unresolved` 이고, 사실은 그 파일과 `git log origin/$base..HEAD` 에 있는 것만 쓴다. 형식(전체 20–40줄):
+   - 제목 `## 작업 내용 — PR #<번호> (draft, 머지 전)`. 분할이면 `## 작업 내용 — PR <label>/<몫 수> #<번호> (draft, 머지 전)`.
+   - **한두 문장 요약:** 무엇이 문제였고 무엇을 바꿔서 어떻게 달라지는지. 사용자·운영자가 체감하는 동작으로 쓴다(클래스·함수 이름이 아니라).
+   - **바꾼 것:** 3–6개 글머리표. 파일 단위가 아니라 동작 단위로, 각 줄 끝에 대표 파일 하나를 괄호로. 이슈 본문과 달라진 범위(정정안에서 뺀 것·추가한 것)가 있으면 여기 한 줄.
+   - **확인한 것:** 테스트·검증 명령 결과 한 줄, 코드 리뷰·Codex 지적 처리 한 줄(건수와 반영/미반영), 로컬 실측 한 줄(통과 여부 + PR 의 실측 댓글 링크). 생략한 단계는 생략했다고 적는다.
+   - **남은 것:** 리뷰어가 봐 주면 좋을 확인 포인트(`unresolved`), 다음 PR 몫, 머지 후 할 일. 없으면 "없음".
+   - 마지막 줄에 PR 링크.
+   - 불변 규칙 7 을 지킨다: 단계 이름·상태 값·도구 이름(`phase`, `verifier`, `e2e` 같은 것)을 쓰지 않는다. 시크릿·내부 경로(`~/issue-runs/…`)·로그 원문을 넣지 않는다. 사용자가 이슈 댓글을 빼라고 했으면 생략한다.
+8. 사용자에게 알린다(한 문단): PR 주소, verify·review 결과 한 줄, Codex 지적 처리 한 줄(예: "Codex 지적 3건 — 2건 반영, 1건 반영하지 않음(이유는 PR 스레드에), 모두 resolve"), 실측 결과 한 줄(예: "로컬 실측 5개 시나리오 통과, 실측 중 1건 수정(커밋 abc123), 스택 정리 완료"), 이슈 요약 댓글 링크, 그리고 **"이 PR 에 대해 `/autofix-pr` 을 직접 입력해 주세요. 이 명령은 자동화에서 호출할 수 없어 사람이 한 번 실행해야 합니다."**
+9. 다음 몫이 남아 있으면 `part` 를 다음으로, `worktree`/`branch` 를 비우고 `loops` 를 0 으로 → `phase: impl`. 남은 몫이 없으면 → `phase: awaiting-merge-approval`.
 
 ### GATE 2 · close  (`phase: awaiting-merge-approval` 이후)
 **3차에서 구현.** 이 단계에 도달하면 "모든 PR 이 만들어졌습니다. 리뷰 승인과 CI 통과 뒤 머지는 아직 사람이 합니다. 머지 후 `/ha-skills:issue-run $issue` 를 다시 실행하면 보고서와 이슈 종료를 진행합니다(3차 구현 후)." 라고 알리고 멈춘다. 계약은 `references/phases.md` 에 미리 적혀 있다.
