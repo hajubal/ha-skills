@@ -1,6 +1,6 @@
 ---
 name: pr
-description: Use when the user asks to create, write, update, or improve a pull request ("PR 올려줘", "PR 본문 써줘", "PR 설명 보강해줘", create/open a PR). Writes a short, scannable PR body (요약·배경·변경 요약·확인 포인트). Adds an explain-diff-html deep-dive comment only when the user explicitly mentions it. Opens PRs as draft; never requests reviewers unless the user names them.
+description: Use when the user asks to create, write, update, or improve a pull request ("PR 올려줘", "PR 본문 써줘", "PR 설명 보강해줘", create/open a PR). Writes a short, scannable PR body (요약·배경·변경 내용·검증). Adds an explain-diff-html deep-dive comment only when the user explicitly mentions it. Opens PRs as draft; never requests reviewers unless the user names them.
 ---
 
 # PR 작성
@@ -54,7 +54,7 @@ git diff "$MB"..HEAD
 ## 3. 본문 작성
 
 템플릿과 섹션별 작성 규칙은 `references/body-template.md`를 읽고 따른다.
-더 좋은 PR을 위한 추가 가이드(제목 규칙, 대안 검토, 롤백 계획, 셀프 리뷰 체크리스트 등)는 `references/writing-guide.md`에 있다. 해당 상황에 맞는 항목만 골라 반영한다.
+문장 규칙과 템플릿에 없는 보조 규칙(읽는 순서, permalink, 이슈 연결 키워드, 셀프 리뷰, 톤)은 `references/writing-guide.md`에 있다. 본문에 섹션을 늘리는 근거로 쓰지 않는다.
 
 **분량 기준: 스크롤 없이 한 화면. 본문 전체 40줄 이내를 목표로 하고, 넘으면 넘긴 만큼 심층 설명으로 내린다.** 초과가 정당한 경우는 조건부 섹션(호환성·배포·롤백)이 실제로 필요할 때뿐이다.
 
@@ -62,19 +62,20 @@ git diff "$MB"..HEAD
 
 간결하게 쓰는 방법:
 
-- 한 항목은 한 줄. 불릿 밑에 하위 불릿을 달기 시작하면 심층 설명으로 내려야 한다는 신호다.
-- 배경은 문제 진술 2~3문장이면 충분하다. 문제의 역사·조사 과정은 심층 설명으로.
+- 한 항목은 한 문장이 기본이다(확인 포인트만 질문과 근거 두 문장). 줄 수를 맞추려고 여러 항목을 ` / `로 한 줄에 이어 붙이지 않는다. 불릿 밑에 하위 불릿을 달기 시작하면 심층 설명으로 내려야 한다는 신호다.
+- 배경은 문제 진술 1~2문장이면 충분하다. 요약에서 한 말을 반복하지 않는다. 문제의 역사·조사 과정은 심층 설명으로.
 - "왜 이렇게 구현했나"는 **한 줄 결론만** 쓴다. 근거·대안 비교는 심층 설명에 있으니 "자세한 내용은 아래 코멘트"로 넘긴다.
 - 변경 내용은 파일 나열이 아니라 논리 단위 3~6개 불릿. 파일이 20개여도 불릿이 20개가 되면 안 된다.
 - 코드 블록은 본문에 넣지 않는다(설정값·명령어 한 줄 예외). diff 조각은 심층 설명 몫이다.
+- **체크박스(`- [ ]`)는 머지 전에 사람이 직접 해야 끝나는 일에만, `## 머지 전 할 일` 한 곳에 최대 3개.** 이 세션에서 할 수 있는 확인은 체크박스로 남기지 말고 지금 하고 결과를 검증에 쓴다. 리뷰어에게 묻는 질문, 알려진 제약, 이미 한 확인은 체크박스가 아니라 일반 불릿이다. 대부분의 PR은 체크박스가 0개다(기준은 템플릿의 "체크박스" 절).
 
 독자는 **"이 저장소를 처음 보는 동료"**다. 이건 분량과 무관하게 유지한다:
 
 - 사내 약어·팀 은어·내부 시스템명은 첫 등장에서 한 줄로 풀어 쓴다.
 - "Slack에서 논의한 대로" 같은 표현은 금지. 결론을 본문에 옮겨 적는다.
-- 파일은 경로까지 쓰고(`src/auth/session.ts`), 코드를 인용할 때는 커밋 SHA로 고정된 permalink를 쓴다.
-- 빈 섹션을 남기지 않는다. 해당 없는 섹션은 통째로 삭제한다.
-- 저장소의 기존 PR 몇 개를 확인해 언어(한국어/영어)와 형식을 맞춘다. `.github/pull_request_template.md`가 있으면 그 구조를 우선한다.
+- 파일은 경로까지 쓰되(`src/auth/session.ts`) 불릿 하나에 대표 경로 하나만 줄 끝에 둔다. 코드를 인용할 때는 커밋 SHA로 고정된 permalink를 쓴다.
+- 빈 섹션을 남기지 않는다. 해당 없는 섹션은 통째로 삭제한다. 섹션 제목은 템플릿의 이름 그대로 쓰고 새로 짓지 않는다.
+- 저장소의 기존 PR 몇 개를 확인해 언어(한국어/영어)만 맞춘다. 형식은 템플릿이 기준이다 — 기존 PR에 있는 체크박스나 섹션 이름을 따라 하지 않는다. `.github/pull_request_template.md`가 있으면 그 구조를 우선한다.
 
 **문장은 `references/writing-guide.md` 의 "읽히는 문장" 규칙을 따른다.** 짧고 구조가 맞아도 문장이 메모체·약어 덩어리면 읽히지 않는다. `my-writing-style` 스킬이 있으면 어미·톤은 그쪽을 따르고, 구조와 분량은 이 스킬을 따른다.
 
@@ -150,6 +151,7 @@ gh pr edit <번호> --body-file "$BODY"
 
 - 푸시되지 않은 커밋이 있으면 `gh pr create`가 푸시를 물어본다. 사용자가 푸시를 요청하지 않았다면 먼저 확인한다.
 - 올리기 전에 3-1 검수를 마쳤는지, `wc -l "$BODY"`로 분량을 확인한다. 40줄은 **접기(`<details>`) 밖에 보이는 줄** 기준이다. 넘으면 근거 표·측정 결과를 접기로 옮기거나 심층 설명으로 내린다(조건부 섹션 때문에 넘은 경우는 예외).
+- `grep -n '^[[:space:]]*- \[[ xX]\]' "$BODY"`로 체크박스를 확인한다. 각각 "사람만 할 수 있는가, 머지 전에 끝나는가, 통과 기준이 있는가"를 본다. 하나라도 아니면 일반 불릿으로 바꾸거나 지금 직접 한다.
 - **신규 PR은 항상 draft(`--draft`)로 올린다.** 사용자가 "바로 리뷰 요청", "ready로", "draft 말고" 처럼 명시적으로 요구했을 때만 draft를 뺀다. 준비가 되면 사용자가 GitHub UI나 `gh pr ready <번호>`로 전환한다 — 임의로 ready 전환하지 않는다.
 - **reviewer는 자동으로 요청하지 않는다.** 리뷰 요청은 사용자가 필요한 사람에게 직접 한다. 사용자가 특정 리뷰어를 지정했을 때만 `gh pr edit <번호> --add-reviewer <login>`으로 그 사람에게 요청한다.
 

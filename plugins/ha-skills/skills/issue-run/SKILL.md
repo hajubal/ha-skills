@@ -129,7 +129,7 @@ disable-model-invocation: true
    - **3b. 지적마다 처리하고 답글 + resolve.** 각 지적을 코드와 대조해 판정한다.
      - 실제 결함 → 메인이 고치고, 바뀐 디렉터리의 검증 명령(review-2 와 같은 기준)을 다시 돌려 통과하면 `codex: <한 줄>` 커밋·푸시. 답글: "커밋 <sha> 에서 반영: <무엇을 어떻게 바꿨는지 1–2문장>".
      - 처리 불필요(사실과 다름 / 계획에서 결정·수용한 리스크 / 이 PR 이전부터 있던 동작 / 범위 밖) → 고치지 않고 답글: "반영하지 않음: <근거가 되는 코드·계획서 결정을 짚은 이유 1–2문장>".
-     - 고쳐야 하지만 계획 범위를 넘거나 검증이 통과하지 않음 → 수정을 되돌리고 답글: "이 PR 에서 반영하지 않음: <이유>. PR 확인 포인트에 올렸습니다." 그 지적을 `unresolved` 와 PR 본문 확인 포인트에 추가.
+     - 고쳐야 하지만 계획 범위를 넘거나 검증이 통과하지 않음 → 수정을 되돌리고 답글: "이 PR 에서 반영하지 않음: <이유>. PR 확인 포인트에 올렸습니다." 그 지적을 `unresolved` 와 PR 본문 확인 포인트에 질문 형태의 일반 불릿으로 추가(체크박스 아님).
      - 답글은 `gh api repos/{owner}/{repo}/pulls/<pr>/comments/<id>/replies -F body=@<파일>`. 그다음 resolve: `gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved comments(first:1){nodes{databaseId}}}}}}}' -f o=<owner> -f r=<repo> -F n=<pr>` 에서 첫 댓글 `databaseId` 가 그 id 인 스레드를 찾아 `gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -f t=<thread id>`. 일반 댓글로 건 지적은 스레드가 없으니 같은 내용을 "> 원 지적 첫 줄" 인용과 함께 `gh pr comment` 로 답만 남긴다.
      - 끝나면 표의 모든 행에 처리가 채워졌는지, GraphQL 재조회로 게시한 스레드가 전부 `isResolved: true` 인지 확인한다.
 4. → `phase: e2e`.
